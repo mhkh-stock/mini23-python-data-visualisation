@@ -233,12 +233,15 @@ def main():
 
     # ---------- T5: box plot — line revenue by category ----------
     t5 = df[["line_id", "category", "line_revenue_pkr"]].sort_values(
-        ["category", "line_revenue_pkr"]).reset_index(drop=True)
+        ["category", "line_revenue_pkr", "line_id"]).reset_index(drop=True)
     t5.to_csv(OUT / "technique_05_line_revenue_by_category.csv", index=False)
     fig, ax = plt.subplots(figsize=(10, 6))
     data = [df.loc[df["category"] == c, "line_revenue_pkr"] for c in CATEGORIES]
-    bp = ax.boxplot(data, labels=CATEGORIES, patch_artist=True,
-                    showfliers=True)
+    # tick_labels (not labels): matplotlib 3.9 renamed the kwarg and 3.11
+    # removed `labels` outright, so a fresh install on >=3.9 broke the
+    # build here. set_xticklabels works on every 3.7+ version instead.
+    bp = ax.boxplot(data, patch_artist=True, showfliers=True)
+    ax.set_xticklabels(CATEGORIES)
     for patch, c in zip(bp["boxes"], CATEGORIES):
         patch.set_facecolor(CAT_COLORS[c])
         patch.set_alpha(0.55)
@@ -431,6 +434,13 @@ def fmt(n):
     return f"{n:,}"
 
 
+def fmt_num(v):
+    """PKR value as printed in findings.md: whole numbers without a
+    trailing '.0' (PKR 8,400, not PKR 8,400.0), non-whole to 2dp."""
+    f = float(v)
+    return f"{int(f):,}" if f.is_integer() else f"{f:,.2f}"
+
+
 def write_findings(summary, monthly, cat, catmon, order_values, traffic):
     box = summary["boxplot_line_revenue_by_category"]
     s = summary
@@ -458,8 +468,8 @@ def write_findings(summary, monthly, cat, catmon, order_values, traffic):
     lines.append(f"| Smallest category | {s['smallest_category']} \u2014 PKR "
                  f"{fmt(s['smallest_category_revenue_pkr'])} |")
     lines.append(f"| Order value: mean / median | PKR "
-                 f"{fmt(s['order_value_mean_pkr'])} / PKR "
-                 f"{fmt(s['order_value_median_pkr'])} |")
+                 f"{s['order_value_mean_pkr']:,.2f} / PKR "
+                 f"{fmt_num(s['order_value_median_pkr'])} |")
     lines.append(f"| Order value: min / max | PKR "
                  f"{fmt(s['order_value_min_pkr'])} / PKR "
                  f"{fmt(s['order_value_max_pkr'])} |")
@@ -519,16 +529,16 @@ def write_findings(summary, monthly, cat, catmon, order_values, traffic):
                  "the PKR 5,000 bins here were fixed before plotting.\n")
     lines.append("### 5. Box plot \u2014 line revenue by category")
     lines.append(f"Furniture lines swing widest (median PKR "
-                 f"{fmt(box['Furniture']['median_pkr'])}), max "
+                 f"{fmt_num(box['Furniture']['median_pkr'])}), max "
                  f"PKR {fmt(box['Furniture']['max_pkr'])} \u2014 one chair "
-                 f"is 15x a notebook set). Electronics lines cluster "
+                 f"is 15x a notebook set. Electronics lines cluster "
                  f"tight (median PKR "
-                 f"{fmt(box['Electronics']['median_pkr'])}, IQR PKR "
-                 f"{fmt(box['Electronics']['q1_pkr'])}\u2013"
-                 f"{fmt(box['Electronics']['q3_pkr'])}). Kitchen's median "
-                 f"is PKR {fmt(box['Kitchen']['median_pkr'])}; "
+                 f"{fmt_num(box['Electronics']['median_pkr'])}, IQR PKR "
+                 f"{fmt_num(box['Electronics']['q1_pkr'])}\u2013"
+                 f"{fmt_num(box['Electronics']['q3_pkr'])}). Kitchen's median "
+                 f"is PKR {fmt_num(box['Kitchen']['median_pkr'])}; "
                  f"Stationery's is PKR "
-                 f"{fmt(box['Stationery']['median_pkr'])}. **Use it when:** "
+                 f"{fmt_num(box['Stationery']['median_pkr'])}. **Use it when:** "
                  "comparing distributions side by side, especially spread "
                  "and outliers. **Common mistake:** reading the box as "
                  "the whole story \u2014 a box hides bimodality; check a "

@@ -13,7 +13,7 @@
 | Jan → Jun growth | +153.91% |
 | Top category | Kitchen — PKR 106,000 |
 | Smallest category | Stationery — PKR 31,200 |
-| Order value: mean / median | PKR 10,837.5 / PKR 10,250.0 |
+| Order value: mean / median | PKR 10,837.50 / PKR 10,250 |
 | Order value: min / max | PKR 2,400 / PKR 20,400 |
 | Orders PKR 5,000–15,000 | 20 of 32 (62.50%) |
 | Quantity vs revenue correlation | r = -0.151 |
@@ -36,7 +36,7 @@ No category wins every month: Electronics leads January (PKR 19,500), Kitchen le
 Order values run PKR 2,400–20,400, mean PKR 10,837.50, median PKR 10,250. The bulk sits in the middle: 20 of 32 orders (62.50%) fall between PKR 5,000 and 15,000, with 5 below PKR 5,000 and 2 above PKR 20,000. **Use it when:** the question is shape — where the bulk is, how long the tail is. **Common mistake:** picking bins after looking at the answer; the PKR 5,000 bins here were fixed before plotting.
 
 ### 5. Box plot — line revenue by category
-Furniture lines swing widest (median PKR 8,400.0), max PKR 18,000 — one chair is 15x a notebook set). Electronics lines cluster tight (median PKR 5,000.0, IQR PKR 3,500.0–8,500.0). Kitchen's median is PKR 6,400.0; Stationery's is PKR 3,600.0. **Use it when:** comparing distributions side by side, especially spread and outliers. **Common mistake:** reading the box as the whole story — a box hides bimodality; check a histogram too.
+Furniture lines swing widest (median PKR 8,400), max PKR 18,000 — one chair is 15x a notebook set. Electronics lines cluster tight (median PKR 5,000, IQR PKR 3,500–8,500). Kitchen's median is PKR 6,400; Stationery's is PKR 3,600. **Use it when:** comparing distributions side by side, especially spread and outliers. **Common mistake:** reading the box as the whole story — a box hides bimodality; check a histogram too.
 
 ### 6. Scatter — quantity vs line revenue, by category
 Quantity barely moves revenue: Pearson r = -0.151. A 5-unit Notebook Set line is PKR 6,000 while a 1-unit Office Chair line is PKR 18,000 — price, not volume, decides the line total. 81 units sold across 52 lines. **Use it when:** hunting a relationship between two numbers. **Common mistake:** reading correlation as causation — the scatter shows the two move together (or don't), not why.

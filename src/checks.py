@@ -242,6 +242,21 @@ def main():
           round((94200 / 37100 - 1) * 100, 2) == 153.91)
     check("June share of total 27.16%",
           round(94200 / 346800 * 100, 2) == 27.16)
+    check("June is 2.54x January",
+          round(94200 / 37100, 2) == 2.54)
+    check("top three categories within PKR 2,000",
+          max(cat_rev[c] for c in ("Kitchen", "Furniture", "Electronics"))
+          - min(cat_rev[c] for c in ("Kitchen", "Furniture", "Electronics"))
+          == 2000)
+    check("one chair is 15x a notebook set",
+          max(rev.values()) / min(int(r["unit_price_pkr"]) for r in items)
+          == 15)
+    check("a 5-unit Notebook Set line is PKR 6,000",
+          any(r["product_id"] == "6" and int(r["quantity"]) == 5
+              and rev[int(r["line_id"])] == 6000 for r in items))
+    check("a 1-unit Office Chair line is PKR 18,000",
+          any(r["product_id"] == "4" and int(r["quantity"]) == 1
+              and rev[int(r["line_id"])] == 18000 for r in items))
 
     per_cat_peak = {}
     for c in CATEGORIES:
@@ -253,6 +268,18 @@ def main():
                            "Kitchen": ("2026-06", 43500),
                            "Stationery": ("2026-01", 14400)},
           str(per_cat_peak))
+    month_leader = {}
+    for m in MONTHS:
+        best_c = max(CATEGORIES, key=lambda c: catmon[(m, c)])
+        month_leader[m] = (best_c, catmon[(m, best_c)])
+    check("per-month category leaders",
+          month_leader == {"2026-01": ("Electronics", 19500),
+                           "2026-02": ("Kitchen", 25600),
+                           "2026-03": ("Kitchen", 14500),
+                           "2026-04": ("Furniture", 36000),
+                           "2026-05": ("Electronics", 36500),
+                           "2026-06": ("Kitchen", 43500)},
+          str(month_leader))
 
     # ================= summary.json =================
     summary = json.loads((OUT / "summary.json").read_text())
@@ -492,6 +519,17 @@ def main():
         check(f"{label} never claims real client work",
               "real client" not in text.lower()
               or "never claimed as real client work" in text.lower())
+    check("findings.md mean/median headline matches README",
+          "10,837.50 / PKR 10,250" in findings)
+    check("findings.md box medians match README formatting",
+          "median PKR 8,400" in findings
+          and "median PKR 5,000" in findings
+          and "median is PKR 6,400" in findings
+          and "Stationery's is PKR 3,600" in findings
+          and "8,400.0" not in findings
+          and "5,000.0" not in findings)
+    check("findings.md box section has no stray parenthesis",
+          "15x a notebook set. Electronics" in findings)
 
     # ================= generator determinism =================
     with tempfile.TemporaryDirectory() as td:
@@ -530,6 +568,11 @@ def main():
     check(".gitignore exists", (ROOT / ".gitignore").exists())
     check("data/README.md exists", (ROOT / "data" / "README.md").exists())
     check("run_tests.py exists", (ROOT / "src" / "run_tests.py").exists())
+    # Floor on the suite itself: if a future edit silently drops checks,
+    # the count falls and this fails instead of a smaller suite passing
+    # quietly. Update the floor only when checks are deliberately removed.
+    check("suite size floor: at least 350 checks", PASSED >= 350,
+          str(PASSED))
 
     print(f"{PASSED} checks passed, {len(FAILED)} failed")
     if FAILED:
@@ -540,4 +583,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # A missing or unreadable file is a failed check, not a traceback:
+    # report it cleanly so a broken checkout still gives a verdict.
+    try:
+        main()
+    except FileNotFoundError as e:
+        print(f"CHECKS ABORTED — missing file: {e.filename or e}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"CHECKS ABORTED — unreadable JSON: {e}")
+        sys.exit(1)
