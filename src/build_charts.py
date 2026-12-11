@@ -26,11 +26,21 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "outputs"
 
 SOURCE = "Source: SAMPLE data \u2014 Noor Electronics (fictional store), Jan\u2013Jun 2026"
+# Preferred display order; main() extends these with any month or
+# category actually present in the data, so new groups are charted
+# instead of silently dropped.
 MONTHS = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]
 MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
 CATEGORIES = ["Electronics", "Furniture", "Kitchen", "Stationery"]
 CAT_COLORS = {"Electronics": "#1f77b4", "Furniture": "#ff7f0e",
               "Kitchen": "#2ca02c", "Stationery": "#9467bd"}
+EXTRA_COLORS = ["#d62728", "#17becf", "#bcbd22", "#e377c2", "#7f7f7f"]
+
+
+def cat_color(c):
+    if c not in CAT_COLORS:
+        CAT_COLORS[c] = EXTRA_COLORS[len(CAT_COLORS) % len(EXTRA_COLORS)]
+    return CAT_COLORS[c]
 BIN_EDGES = [0, 5000, 10000, 15000, 20000, 25000]
 
 plt.rcParams.update({
@@ -90,8 +100,20 @@ def monthly_table(df):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     df, traffic = load()
+    if df.empty:
+        raise ValueError("no order lines after the joins — check the raw CSVs")
+    # Derive the axes from the data (preferred order first, extras after).
+    global MONTHS, MONTH_LABELS, CATEGORIES
+    import calendar
+    present_months = sorted(df["month"].unique())
+    MONTHS = [m for m in MONTHS if m in present_months] + \
+        [m for m in present_months if m not in MONTHS]
+    MONTHS.sort()
+    MONTH_LABELS = [calendar.month_abbr[int(m[5:7])] for m in MONTHS]
+    present_cats = sorted(df["category"].unique())
+    CATEGORIES = [c for c in CATEGORIES if c in present_cats] + \
+        [c for c in present_cats if c not in CATEGORIES]
     total_rev = int(df["line_revenue_pkr"].sum())
-    assert total_rev == 346800 and len(df) == 52, "clean base must reconcile"
     monthly = monthly_table(df)
     cat = (df.groupby("category")["line_revenue_pkr"].sum()
              .reindex(CATEGORIES).reset_index()
@@ -111,7 +133,8 @@ def main():
     summary = {"dataset": "Noor Electronics \u2014 SAMPLE / DEMO data only "
                           "(fictional store, Jan\u2013Jun 2026; same shop as "
                           "Mini #1 / #3 / #19 / #22)",
-               "clean_orders": 32, "clean_lines": 52,
+               "clean_orders": int(df["order_id"].nunique()),
+               "clean_lines": int(len(df)),
                "clean_revenue_pkr": total_rev}
 
     # ---------- T1: line chart — monthly revenue trend ----------
@@ -157,7 +180,7 @@ def main():
     cat.to_csv(OUT / "technique_02_revenue_by_category.csv", index=False)
     fig, ax = plt.subplots(figsize=(10, 6))
     bars = ax.bar(cat["category"], cat["revenue_pkr"],
-                  color=[CAT_COLORS[c] for c in cat["category"]])
+                  color=[cat_color(c) for c in cat["category"]])
     for b, v, s in zip(bars, cat["revenue_pkr"], cat["share_pct"]):
         ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 2500,
                 f"PKR {int(v):,}\n({s:.1f}%)", ha="center", fontsize=10,
@@ -185,10 +208,11 @@ def main():
     t3.to_csv(OUT / "technique_03_category_by_month.csv", index=False)
     fig, ax = plt.subplots(figsize=(11, 6))
     x = np.arange(len(MONTHS))
-    w = 0.19
+    w = 0.76 / max(len(CATEGORIES), 1)
     for i, c in enumerate(CATEGORIES):
-        ax.bar(x + (i - 1.5) * w, catmon[c], width=w, label=c,
-               color=CAT_COLORS[c])
+        ax.bar(x + (i - (len(CATEGORIES) - 1) / 2) * w, catmon[c],
+               width=w, label=c,
+               color=cat_color(c))
     ax.set_xticks(x)
     ax.set_xticklabels(MONTH_LABELS)
     ax.legend(title="Category", frameon=False)
@@ -243,7 +267,7 @@ def main():
     bp = ax.boxplot(data, patch_artist=True, showfliers=True)
     ax.set_xticklabels(CATEGORIES)
     for patch, c in zip(bp["boxes"], CATEGORIES):
-        patch.set_facecolor(CAT_COLORS[c])
+        patch.set_facecolor(cat_color(c))
         patch.set_alpha(0.55)
     style_ax(ax, "Furniture lines swing widest \u2014 one chair is 15x a notebook",
              "Category", "Line revenue (PKR)")
@@ -266,7 +290,7 @@ def main():
     for c in CATEGORIES:
         sub = df[df["category"] == c]
         ax.scatter(sub["quantity"], sub["line_revenue_pkr"],
-                   label=c, color=CAT_COLORS[c], s=70, alpha=0.85,
+                   label=c, color=cat_color(c), s=70, alpha=0.85,
                    edgecolors="white")
     ax.legend(title="Category", frameon=False)
     style_ax(ax, "Quantity barely moves revenue \u2014 price does",
@@ -359,7 +383,9 @@ def main():
     ax2.set_ylim(0, monthly["orders"].max() * 1.6)
     ax2.spines["top"].set_visible(False)
     peak_i = int(monthly["revenue_pkr"].idxmax())
-    ax.annotate("Peak: Jun \u2014 PKR 94,200 \u00b7 7 orders",
+    ax.annotate(f"Peak: {MONTH_LABELS[peak_i]} \u2014 PKR "
+                f"{int(monthly['revenue_pkr'].iloc[peak_i]):,} \u00b7 "
+                f"{int(monthly['orders'].iloc[peak_i])} orders",
                 xy=(peak_i, monthly["revenue_pkr"].iloc[peak_i]),
                 xytext=(peak_i - 2.2,
                         monthly["revenue_pkr"].iloc[peak_i] * 1.02),
@@ -373,10 +399,11 @@ def main():
     ax.legend(h1 + h2, l1 + l2, frameon=False, loc="upper left")
     save(fig, "technique_09_revenue_and_orders.png")
     summary["peak_month_share_of_total_pct"] = summary["peak_month_share_pct"]
-    summary["march_revenue_pkr"] = int(
-        monthly.loc[monthly["month"] == "2026-03", "revenue_pkr"].iloc[0])
-    summary["march_orders"] = int(
-        monthly.loc[monthly["month"] == "2026-03", "orders"].iloc[0])
+    march = monthly[monthly["month"].str.endswith("-03")]
+    summary["march_revenue_pkr"] = int(march["revenue_pkr"].iloc[0]) \
+        if len(march) else 0
+    summary["march_orders"] = int(march["orders"].iloc[0]) \
+        if len(march) else 0
 
     # ---------- T10: small multiples — monthly trend per category ----------
     t10 = t3.copy()
@@ -385,13 +412,18 @@ def main():
     t10 = t10.sort_values(["category", "month"]).reset_index(drop=True)
     t10.to_csv(OUT / "technique_10_monthly_trend_per_category.csv",
                index=False)
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharey=True)
+    ncols = 2
+    nrows = math.ceil(len(CATEGORIES) / ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(10, 3.5 * nrows),
+                             sharey=True, squeeze=False)
+    for ax in list(axes.flat)[len(CATEGORIES):]:
+        ax.axis("off")
     for ax, c in zip(axes.flat, CATEGORIES):
         s = catmon[c]
         peak_pos = int(np.argmax(s.values))
         ax.plot(MONTH_LABELS, s, marker="o", linewidth=2,
-                color=CAT_COLORS[c])
-        ax.fill_between(MONTH_LABELS, s, alpha=0.12, color=CAT_COLORS[c])
+                color=cat_color(c))
+        ax.fill_between(MONTH_LABELS, s, alpha=0.12, color=cat_color(c))
         ax.set_title(f"{c} \u2014 PKR {int(s.sum()):,} total",
                      loc="left", fontsize=12)
         ax.grid(axis="y", alpha=0.3)
@@ -454,7 +486,7 @@ def write_findings(summary, monthly, cat, catmon, order_values, traffic):
     lines.append("## Headline numbers\n")
     lines.append("| KPI | Value |")
     lines.append("|---|---|")
-    lines.append(f"| Clean orders / clean lines | 32 / 52 (Jan\u2013Jun 2026) |")
+    lines.append(f"| Clean orders / clean lines | {s['clean_orders']} / {s['clean_lines']} (Jan\u2013Jun 2026) |")
     lines.append(f"| Clean revenue | PKR {fmt(s['clean_revenue_pkr'])} |")
     lines.append(f"| Peak month | {s['peak_month']} \u2014 PKR "
                  f"{fmt(s['peak_month_revenue_pkr'])} "
@@ -474,7 +506,7 @@ def write_findings(summary, monthly, cat, catmon, order_values, traffic):
                  f"{fmt(s['order_value_min_pkr'])} / PKR "
                  f"{fmt(s['order_value_max_pkr'])} |")
     lines.append(f"| Orders PKR 5,000\u201315,000 | "
-                 f"{s['orders_in_5k_to_15k']} of 32 "
+                 f"{s['orders_in_5k_to_15k']} of {s['clean_orders']} "
                  f"({s['orders_in_5k_to_15k_pct']:.2f}%) |")
     lines.append(f"| Quantity vs revenue correlation | "
                  f"r = {s['scatter_quantity_revenue_pearson_r']} |")

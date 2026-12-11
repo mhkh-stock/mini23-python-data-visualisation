@@ -571,6 +571,11 @@ def main():
     # Floor on the suite itself: if a future edit silently drops checks,
     # the count falls and this fails instead of a smaller suite passing
     # quietly. Update the floor only when checks are deliberately removed.
+    # regression: clean counts are derived from the joined data,
+    # not fixed sample numbers
+    check("summary clean_lines == technique_05 rows",
+          summary["clean_lines"] == len(rows(
+              OUT / "technique_05_line_revenue_by_category.csv")))
     check("suite size floor: at least 350 checks", PASSED >= 350,
           str(PASSED))
 
