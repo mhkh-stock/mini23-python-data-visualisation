@@ -1,6 +1,6 @@
 # Mini #23 — Python Data Visualisation Pack (matplotlib + seaborn)
 
-**Status:** built, verified locally — publish pending
+**Status:** built, verified and published on GitHub.
 
 **SAMPLE / DEMO data only.** Fictional store, fictional sales,
 fictional numbers. Never claimed as real client work.
@@ -90,7 +90,7 @@ dashboard is charts all the way down.
 | June traffic | 7,649 sessions · 2,382 visitors · PKR 45,600 ad spend · 7 orders |
 | June conversion | 0.092% of sessions |
 | Traffic correlations | sessions–visitors r = 0.995 · sessions–ad spend r = 0.997 |
-| Checks | see `python3 src/checks.py` |
+| Checks | 371 passing (`python3 src/checks.py`) |
 
 ## The 10 techniques
 
@@ -143,7 +143,7 @@ dashboard is charts all the way down.
 | Quantity vs revenue r | -0.151 |
 | Hottest / coldest cell | Jun Kitchen PKR 43,500 / Jan Kitchen PKR 3,200 |
 | June traffic | 7,649 sessions, 0.092% conversion |
-| Checks | see `python3 src/checks.py` |
+| Checks | 371 passing (`python3 src/checks.py`) |
 
 Verification: `python3 src/checks.py` — every headline number is
 recomputed from the raw CSVs with the standard library only (no
