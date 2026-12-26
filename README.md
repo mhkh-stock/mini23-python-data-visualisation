@@ -190,4 +190,4 @@ re-run is byte-compared for determinism (see `src/checks.py`).
 
 ## Published
 
-Not published yet — built and verified locally 23 Nov 2026.
+Published on GitHub: https://github.com/mhkh-stock/mini23-python-data-visualisation (built and verified locally 23 Nov 2026).
